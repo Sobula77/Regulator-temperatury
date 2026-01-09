@@ -1,0 +1,21 @@
+# Foldery kompilacji Debug/
+Release/
+
+# Pliki binarne i zrzuty pamięci
+*.elf
+*.bin
+*.hex
+*.list
+*.map
+*.o
+*.d
+*.su
+
+# Ustawienia lokalne środowiska 
+.settings/
+.metadata/
+.launches/
+
+# Logi i pliki tymczasowe
+*.log
+*.tmp
