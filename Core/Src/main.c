@@ -32,6 +32,8 @@
 #include "bmp280.h"
 #include "lcd_i2c.h"
 #include <stdbool.h>
+#include <stdlib.h>
+#include "pid.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -54,10 +56,28 @@
 /* USER CODE BEGIN PV */
 BMP280_HandleTypedef bmp280;
 float pressure, temperature, humidity;
-uint32_t rawValue = 0;
+
+extern UART_HandleTypeDef huart3;
 
 
 
+// ====== Proces ======
+volatile float setpoint    = 30.0f;   // z UART
+
+
+// ====== Flagi ======
+volatile uint8_t temp_ready          = 0;
+volatile uint8_t lcd_update_req      = 0;
+volatile uint8_t lcd_temp_update_req = 0;
+
+// ====== UART RX ======
+static char     rxbuf[32];
+static uint8_t  rx_i  = 0;
+static uint8_t  rx_ch = 0;
+
+// ====== PID ======
+PID_t pid;
+float duty;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -68,6 +88,26 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static inline void Heater_SetDuty(float duty)
+{
+    if (duty < 0.0f)   duty = 0.0f;
+    if (duty > 100.0f) duty = 100.0f;
+
+    uint32_t arr = __HAL_TIM_GET_AUTORELOAD(&htim3);
+    uint32_t ccr = (uint32_t)((duty / 100.0f) * (arr + 1));
+
+    __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, ccr);
+}
+static inline void Fan_SetDuty(float duty)
+{
+    if (duty < 0.0f) duty = 0.0f;
+    if (duty > 100.0f) duty = 100.0f;
+
+    uint32_t arr = __HAL_TIM_GET_AUTORELOAD(&htim4); // <-- ZMIEŃ na timer wentylatora
+    uint32_t ccr = (uint32_t)((duty / 100.0f) * (arr + 1));
+
+    __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_1, ccr); // <-- ZMIEŃ kanał
+}
 
 /* USER CODE END 0 */
 
@@ -110,6 +150,8 @@ int main(void)
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
+  HAL_TIM_PWM_Start(&htim4, TIM_CHANNEL_1);
+
   bmp280_params_t params;
   bmp280_init_default_params(&params);
   bmp280.addr = BMP280_I2C_ADDRESS_0;
@@ -117,11 +159,16 @@ int main(void)
   bmp280_init(&bmp280, &params);
   LCD_Init(&hi2c2);
 
-  LCD_SetCursor(0,0);
-  LCD_Print("HELLO");
 
-  LCD_SetCursor(1,0);
-  LCD_Print("I2C addr 0x27");
+  HAL_UART_Receive_IT(&huart3, &rx_ch, 1);
+
+  PID_Init(&pid,
+               20.0f,   // Kp
+               0.25f,    // Ki
+               0.0f,    // Kd
+               1.0f,    // Th
+               -100.0f, 100.0f,
+			   4.0f);
 
   /* USER CODE END 2 */
 
@@ -132,7 +179,26 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	  if (temp_ready)
+	         {
+	             temp_ready = 0;
+	             duty = PID_Update(&pid, setpoint, temperature);
+	             Heater_SetDuty(duty);
+	         }
 
+	         if (lcd_update_req)
+	         {
+	             lcd_update_req = 0;
+	             LCD_ShowSetpoint(setpoint);
+	         }
+
+	         if (lcd_temp_update_req)
+	         {
+	             lcd_temp_update_req = 0;
+	             LCD_ShowTemperature(temperature);
+	         }
+
+	         printf("T=%.2f SP=%.2f duty=%.1f\r\n", temperature, setpoint, duty);
   }
   /* USER CODE END 3 */
 }
@@ -188,17 +254,72 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 /* USER CODE BEGIN 4 */
+
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
     if (htim->Instance == TIM6)
     {
 
         if (bmp280_read_float(&bmp280, &temperature, &pressure, &humidity)) {
-        	printf("Temperatura %.1f \r\n", temperature);
+        	temp_ready = 1;
+        	lcd_temp_update_req = 1;
 
         }
     }
 }
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance != huart3.Instance)
+        return;
+
+    char c = (char)rx_ch;
+
+    // ENTER kończy wpisywanie liczby
+    if (c == '\r' || c == '\n')
+    {
+        if (rx_i > 0)
+        {
+            rxbuf[rx_i] = '\0';   // zakończ string
+
+            // zamiana ',' na '.' (opcjonalnie)
+            for (uint8_t i = 0; i < rx_i; i++)
+                if (rxbuf[i] == ',') rxbuf[i] = '.';
+
+            char *endptr = NULL;
+            float val = strtof(rxbuf, &endptr);
+
+            if (endptr == rxbuf)
+            {
+                printf("ERR: to nie jest liczba\r\n");
+            }
+            else if (val < 25.0f || val > 50.0f)
+            {
+                printf("ERR: zakres 25.0 - 50.0 (podano %.2f)\r\n", (double)val);
+            }
+            else
+            {
+            	setpoint = val;
+            	lcd_update_req = 1;
+                printf("OK: setpoint = %.2f\r\n", (double)setpoint);
+            }
+
+            rx_i = 0;   // wyczyść bufor
+        }
+    }
+    else
+    {
+        // zbieraj znaki do bufora
+        if (rx_i < sizeof(rxbuf) - 1)
+            rxbuf[rx_i++] = (uint8_t)c;
+        else
+            rx_i = 0;   // overflow -> reset
+    }
+
+    // ODBIERAJ DALEJ KOLEJNY BAJT (MUSI BYĆ)
+    HAL_UART_Receive_IT(&huart3, &rx_ch, 1);
+}
+
+
 
 
 /* USER CODE END 4 */

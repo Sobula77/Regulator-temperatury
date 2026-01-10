@@ -101,3 +101,25 @@ void LCD_Init(I2C_HandleTypeDef *hi2c)
     lcd_cmd(0x06); // auto-increment
     LCD_Clear();
 }
+#include <stdio.h>
+
+void LCD_ShowSetpoint(float sp)
+{
+    char line[17]; // 16 znaków + '\0'
+
+    // "SP: 30.00"
+    snprintf(line, sizeof(line), "SP: %5.2f        ", (double)sp);
+
+    LCD_SetCursor(0, 0);   // pierwsza linia
+    LCD_Print(line);
+}
+void LCD_ShowTemperature(float temp)
+{
+    char line[17];
+
+    // np. "TEMP: 23.4C    "
+    snprintf(line, sizeof(line), "TEMP: %4.1f C    ", (double)temp);
+
+    LCD_SetCursor(1, 0);   // <<< DRUGA LINIA
+    LCD_Print(line);
+}
