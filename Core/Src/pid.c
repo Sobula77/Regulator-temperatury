@@ -1,5 +1,6 @@
 #include "pid.h"
 
+// pomocnicze
 static inline float clampf(float x, float lo, float hi)
 {
     if (x < lo) return lo;
@@ -39,27 +40,31 @@ void PID_Reset(PID_t *pid)
 
 float PID_Update(PID_t *pid, float setpoint, float measurement)
 {
+    // uchyb
     float e = setpoint - measurement;
 
     // P
     float P = pid->Kp * e;
 
-    // D (z błędu, jak w Twoim wzorze)
+    // D (z uchybu – zgodnie z Twoim wzorem)
     float D = pid->Kd * (e - pid->e_prev) / pid->Th;
 
-    // I (tylko gdy błąd mały)
+    // I – tylko gdy uchyb jest wystarczająco mały
     if (absf(e) <= pid->i_enable_err)
     {
-        pid->e_sum += e;   // całkuj tylko w pobliżu setpointu
+        pid->e_sum += e;
     }
-    // else: nie całkuj (zamrożona całka)
 
     float I = pid->Ki * pid->Th * pid->e_sum;
 
-    // u i saturacja
+    // suma
     float u = P + I + D;
+
+    // saturacja
     u = clampf(u, pid->out_min, pid->out_max);
 
+    // zapamiętaj uchyb
     pid->e_prev = e;
+
     return u;
 }

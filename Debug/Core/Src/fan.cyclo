@@ -1,0 +1,5 @@
+../Core/Src/fan.c:21:20:fan_hw_set	1
+../Core/Src/fan.c:29:6:Fan_Init	1
+../Core/Src/fan.c:35:6:Fan_On	1
+../Core/Src/fan.c:41:6:Fan_Off	1
+../Core/Src/fan.c:47:6:Fan_Control	4
