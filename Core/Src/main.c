@@ -20,6 +20,7 @@
 #include "main.h"
 #include "eth.h"
 #include "i2c.h"
+#include "tim.h"
 #include "usart.h"
 #include "usb_otg.h"
 #include "gpio.h"
@@ -27,7 +28,10 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include <string.h>
 #include "bmp280.h"
+#include "lcd_i2c.h"
+#include <stdbool.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -50,7 +54,10 @@
 /* USER CODE BEGIN PV */
 BMP280_HandleTypedef bmp280;
 float pressure, temperature, humidity;
-char uart_buf[100];
+uint32_t rawValue = 0;
+
+
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -97,16 +104,25 @@ int main(void)
   MX_I2C1_Init();
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
+  MX_TIM6_Init();
+  MX_TIM3_Init();
+  MX_I2C2_Init();
   /* USER CODE BEGIN 2 */
+  HAL_TIM_Base_Start_IT(&htim6);
+  HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
   bmp280_params_t params;
-    bmp280_init_default_params(&params);
-    bmp280.addr = BMP280_I2C_ADDRESS_0;
-    bmp280.i2c = &hi2c1;
-    while (!bmp280_init(&bmp280, &params)) {
-        int len = sprintf(uart_buf, "Błąd inicjalizacji BMP280!\r\n");
-        HAL_UART_Transmit(&huart3, (uint8_t*)uart_buf, len, 100);
-        HAL_Delay(2000);
-    }
+  bmp280_init_default_params(&params);
+  bmp280.addr = BMP280_I2C_ADDRESS_0;
+  bmp280.i2c = &hi2c1;
+  bmp280_init(&bmp280, &params);
+  LCD_Init(&hi2c2);
+
+  LCD_SetCursor(0,0);
+  LCD_Print("HELLO");
+
+  LCD_SetCursor(1,0);
+  LCD_Print("I2C addr 0x27");
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -116,16 +132,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  if (bmp280_read_float(&bmp280, &temperature, &pressure, &humidity)) {
-	  	          // Formatowanie i wysyłka przez UART3
-	  	          int len = sprintf(uart_buf, "Temp: %.2f C | Cisnienie: %.2f hPa\r\n",
-	  	                            temperature, pressure / 100.0f);
-	  	          HAL_UART_Transmit(&huart3, (uint8_t*)uart_buf, len, 100);
-	  	      } else {
-	  	          HAL_UART_Transmit(&huart3, (uint8_t*)"Blad odczytu!\r\n", 15, 100);
-	  	      }
 
-	  	      HAL_Delay(1000);
   }
   /* USER CODE END 3 */
 }
@@ -180,6 +187,19 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+/* USER CODE BEGIN 4 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM6)
+    {
+
+        if (bmp280_read_float(&bmp280, &temperature, &pressure, &humidity)) {
+        	printf("Temperatura %.1f \r\n", temperature);
+
+        }
+    }
+}
+
 
 /* USER CODE END 4 */
 

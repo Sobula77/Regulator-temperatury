@@ -60,8 +60,8 @@ all: main-build
 main-build: Regulator_temperatury.elf secondary-outputs
 
 # Tool invocations
-Regulator_temperatury.elf Regulator_temperatury.map: $(OBJS) $(USER_OBJS) C:\Users\Kuba\STM32CubeIDE\proejkt_zaliczenie\Regulator_temperatury\STM32F746ZGTX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "Regulator_temperatury.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m7 -T"C:\Users\Kuba\STM32CubeIDE\proejkt_zaliczenie\Regulator_temperatury\STM32F746ZGTX_FLASH.ld" --specs=nosys.specs -Wl,-Map="Regulator_temperatury.map" -Wl,--gc-sections -static -u_printf_float --specs=nano.specs -mfpu=fpv5-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+Regulator_temperatury.elf Regulator_temperatury.map: $(OBJS) $(USER_OBJS) C:\Users\Kuba\STM32CubeIDE\projekt_zaliczenie\Regulator_temperatury\STM32F746ZGTX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "Regulator_temperatury.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m7 -T"C:\Users\Kuba\STM32CubeIDE\projekt_zaliczenie\Regulator_temperatury\STM32F746ZGTX_FLASH.ld" --specs=nosys.specs -Wl,-Map="Regulator_temperatury.map" -Wl,--gc-sections -static -u_printf_float --specs=nano.specs -mfpu=fpv5-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 
