@@ -2,15 +2,12 @@
 #include <WebServer.h>
 
 // ================== WIFI (STA) ==================
-const char* ssid     = "AndroidAPf5ea";
+const char* ssid = "AndroidAPf5ea";
 const char* password = "12345678";
 
 // ================== UART to NUCLEO ==================
-// Najczęściej na ESP32: RX2=16, TX2=17 (ale zależy od płytki)
-static const int UART_RX = 16; // ESP32 RX (do TX Nucleo)  [opcjonalnie]
-static const int UART_TX = 17; // ESP32 TX (do RX Nucleo)
-
-// Baudrate musi się zgadzać z Nucleo
+static const int UART_RX = 16;  // ESP32 RX (do TX Nucleo)
+static const int UART_TX = 17;  // ESP32 TX (do RX Nucleo)
 static const uint32_t UART_BAUD = 115200;
 
 // ================== Web server ==================
@@ -20,12 +17,24 @@ WebServer server(80);
 float last_sp = 30.0f;
 String last_uart_msg = "(brak)";
 float last_temp = NAN;
-// Prosty parser float z "35,5" i "35.5"
-static bool parseFloatFromString(String s, float &out) {
+unsigned long last_temp_ms = 0;
+float nucleo_sp = NAN;
+unsigned long nucleo_sp_ms = 0;
+
+// Prosty parser float z "35,5" i "35.5" + minimalna walidacja
+static bool parseFloatFromString(String s, float& out) {
   s.trim();
   s.replace(",", ".");
-  // Arduino String::toFloat() zwraca 0.0 gdy nie umie — ale 0 jest poza zakresem 25..50
-  out = s.toFloat();
+  if (s.length() == 0) return false;
+
+  // prosta walidacja znaków: cyfry, ., +, -
+  for (size_t i = 0; i < (size_t)s.length(); i++) {
+    char c = s[i];
+    bool ok = (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+';
+    if (!ok) return false;
+  }
+
+  out = s.toFloat(); // Arduino: jak nie umie, da 0.0
   return true;
 }
 
@@ -33,8 +42,9 @@ static bool parseFloatFromString(String s, float &out) {
 static String htmlPage() {
   String s;
   s += "<!doctype html><html><head>";
-  s += "<meta charset='utf-8'>";  // <-- kluczowe dla polskich znaków
+  s += "<meta charset='utf-8'>";
   s += "<meta name='viewport' content='width=device-width, initial-scale=1'>";
+  s += "<meta http-equiv='refresh' content='2'>";  // auto-odświeżanie co 2 s
   s += "<title>Regulator temperatury</title>";
   s += "</head><body style='font-family:Arial;max-width:560px;margin:30px auto;'>";
   s += "<h2>Ustaw temperaturę zadaną</h2>";
@@ -45,8 +55,18 @@ static String htmlPage() {
   s += " style='font-size:18px;padding:8px;width:180px;'>";
   s += "<button type='submit' style='font-size:18px;padding:8px 14px;margin-left:8px;'>Wyślij</button>";
   s += "</form>";
+  if (!isnan(nucleo_sp)) {
+  unsigned long age = (millis() - nucleo_sp_ms) / 1000UL;
+  s += "<p>Setpoint na Nucleo: <b>" + String(nucleo_sp, 2) + " °C</b>";
+  s += " <span style='color:#666;'>(" + String(age) + " s temu)</span></p>";
+} else {
+  s += "<p>Setpoint na Nucleo: <i>brak danych</i></p>";
+}
+
   if (!isnan(last_temp)) {
-    s += "<p>Aktualna temperatura: <b>" + String(last_temp, 2) + " °C</b></p>";
+    unsigned long age = (millis() - last_temp_ms) / 1000UL;
+    s += "<p>Aktualna temperatura: <b>" + String(last_temp, 2) + " °C</b>";
+    s += " <span style='color:#666;'>(" + String(age) + " s temu)</span></p>";
   } else {
     s += "<p>Aktualna temperatura: <i>brak danych</i></p>";
   }
@@ -60,37 +80,45 @@ static String htmlPage() {
   s += last_uart_msg;
   s += "</pre>";
 
-  s += "<p style='color:#666;'>Odśwież stronę, żeby zobaczyć nowsze dane.</p>";
+  s += "<p style='color:#666;'>Strona odświeża się automatycznie co 2 sekundy.</p>";
   s += "</body></html>";
   return s;
 }
 
 static void handleRoot() {
-  // <-- ważne: dodaj charset w odpowiedzi HTTP
   server.send(200, "text/html; charset=utf-8", htmlPage());
 }
 
+// ======= wysyłanie SP do Nucleo (protokół linii) =======
+static void sendSetpointToNucleo(float sp) {
+  char buf[32];
+  // Format: SP:xx.xx\n
+  snprintf(buf, sizeof(buf), "SP:%.2f\n", (double)sp);
+  Serial.println(buf); 
+  Serial2.print(buf);
+}
 
 static void handleSet() {
   if (!server.hasArg("sp")) {
-    server.send(400, "text/plain", "Brak parametru sp");
+    server.send(400, "text/plain; charset=utf-8", "Brak parametru sp");
     return;
   }
 
   float sp = 0.0f;
-  parseFloatFromString(server.arg("sp"), sp);
+  if (!parseFloatFromString(server.arg("sp"), sp)) {
+    server.send(400, "text/plain; charset=utf-8", "Niepoprawny format liczby");
+    return;
+  }
 
   if (sp < 25.0f || sp > 50.0f) {
-    server.send(400, "text/plain", "Setpoint poza zakresem 25..50");
+    server.send(400, "text/plain; charset=utf-8", "Setpoint poza zakresem 25..50");
     return;
   }
 
   last_sp = sp;
 
-  // Wyślij do Nucleo w formacie: SP:xx.xx\n
-  char buf[32];
-  snprintf(buf, sizeof(buf), "SP:%.2f\n", (double)sp);
-  Serial2.print(buf);
+  // wyślij do Nucleo
+  sendSetpointToNucleo(sp);
 
   // redirect na stronę główną
   server.sendHeader("Location", "/", true);
@@ -104,33 +132,46 @@ static void handleInfo() {
   s += "IP: " + WiFi.localIP().toString() + "\n";
   s += "Last SP: " + String(last_sp, 2) + "\n";
   s += "Last UART: " + last_uart_msg + "\n";
-  server.send(200, "text/plain", s);
+  server.send(200, "text/plain; charset=utf-8", s);
 }
 
-// Czytanie linii z UART (opcjonalnie) i trzymanie ostatniej wiadomości
+// ======= odbiór linii z Nucleo =======
+// Obsługujemy tylko \n jako koniec linii (żeby nie dublować przy \r\n).
 static void pollUartLines() {
   static String line = "";
 
   while (Serial2.available() > 0) {
     char c = (char)Serial2.read();
 
-    if (c == '\n' || c == '\r') {
+    if (c == '\n') {
+      line.trim();
+
       if (line.length() > 0) {
 
-        // jeśli przyszło T:xx.xx
+        // 1) Temperatura z Nucleo: "T:xx.xx"
         if (line.startsWith("T:")) {
           String v = line.substring(2);
           v.replace(",", ".");
           last_temp = v.toFloat();
+          last_temp_ms = millis();
+        }
+        // 2) Setpoint z Nucleo (stan): "SP:xx.xx"
+        else if (line.startsWith("SP:")) {
+          String v = line.substring(3);
+          v.replace(",", ".");
+          nucleo_sp = v.toFloat();
+          nucleo_sp_ms = millis();
         }
 
         // zapamiętaj ostatnią linię (do statusu)
         last_uart_msg = line;
-        line = "";
       }
-    } else {
-      if (line.length() < 120)
-        line += c;
+
+      line = "";
+    }
+    else if (c != '\r') {
+      if (line.length() < 120) line += c;
+      else line = ""; // overflow protection
     }
   }
 }
@@ -191,5 +232,5 @@ void setup() {
 
 void loop() {
   server.handleClient();
-  pollUartLines();  // jeśli Nucleo coś wysyła do ESP32
+  pollUartLines();  // odbiór z Nucleo (temperatura/status)
 }
