@@ -35,6 +35,8 @@
 #include <stdlib.h>
 #include "pid.h"
 #include "fan.h"
+#include "setpoint.h"
+#include "esp.h"
 
 /* USER CODE END Includes */
 
@@ -74,10 +76,13 @@ volatile uint8_t temp_ready          = 0;
 volatile uint8_t lcd_update_req      = 0;
 volatile uint8_t lcd_temp_update_req = 0;
 static uint8_t fan_on = 0;
-// ====== UART RX ======
+// ====== UART RX (terminal)======
 static char     rxbuf[32];
 static uint8_t  rx_i  = 0;
 static uint8_t  rx_ch = 0;
+// ===== UART2 RX (ESP32) =====
+
+static uint8_t  rx2_ch = 0;
 
 // ====== PID ======
 PID_t pid;
@@ -92,6 +97,8 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+
 static inline void Heater_SetDuty(float duty)
 {
     if (duty < 0.0f)   duty = 0.0f;
@@ -183,6 +190,7 @@ int main(void)
   MX_TIM3_Init();
   MX_I2C2_Init();
   MX_TIM4_Init();
+  MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
@@ -198,7 +206,7 @@ int main(void)
 
 
   HAL_UART_Receive_IT(&huart3, &rx_ch, 1);
-
+  HAL_UART_Receive_IT(&huart2, &rx2_ch, 1);
   PID_Init(&pid,
                30.0f,   // Kp
                0.3f,    // Ki
@@ -207,6 +215,8 @@ int main(void)
                0.0f, 100.0f,
 			   2.0f);
   Fan_Init();
+  Setpoint_Init(30.0f);
+  ESPUART_Init(&huart2);
 
   /* USER CODE END 2 */
 
@@ -217,15 +227,27 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
+
+	  static uint32_t last_tx = 0;
+	  static uint32_t last_print = 0;
 	  if (temp_ready)
 	         {
 
 
-	             temp_ready = 0;
-	             duty = PID_Update(&pid, setpoint, temperature);
-	             Heater_SetDuty(duty);
-	             Fan_Control(setpoint, temperature);
+		  temp_ready = 0;
 
+		          float sp = Setpoint_Get();
+
+		          duty = PID_Update(&pid, sp, temperature);
+		          Heater_SetDuty(duty);
+		          Fan_Control(sp, temperature);
+
+		          if (HAL_GetTick() - last_tx >= 500)
+		          {
+		              ESPUART_SendTemperature(temperature);
+		              last_tx = HAL_GetTick();
+		          }
 		  	  	 /*
 	             temp_ready = 0;
 
@@ -242,14 +264,18 @@ int main(void)
 	                    float u = PID_Update(&pid, setpoint, temperature); // -100..100
 	                    duty = u;
 	                    Apply_HeatingCooling(u);
-	                }*/
+	                }
+	                if (HAL_GetTick() - last_tx >= 500)
+	                 {
+	                     ESP32_SendTemperature(temperature);
+	                     last_tx = HAL_GetTick();
+	                 }*/
 	         }
 
-	         if (lcd_update_req)
-	         {
-	             lcd_update_req = 0;
-	             LCD_ShowSetpoint(setpoint);
-	         }
+
+	             LCD_ShowSetpoint(Setpoint_Get());
+;
+
 
 	         if (lcd_temp_update_req)
 	         {
@@ -257,7 +283,11 @@ int main(void)
 	             LCD_ShowTemperature(temperature);
 	         }
 
-	         printf("T=%.2f SP=%.2f duty=%.1f\r\n", temperature, setpoint, duty);
+	         if (HAL_GetTick() - last_print >= 500)
+	         {
+	             printf("T=%.2f SP=%.2f duty=%.1f\r\n", temperature, Setpoint_Get(), duty);
+	             last_print = HAL_GetTick();
+	         }
   }
   /* USER CODE END 3 */
 }
@@ -328,8 +358,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 }
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance != huart3.Instance)
-        return;
+    if (huart->Instance == huart3.Instance)
+    {
 
     char c = (char)rx_ch;
 
@@ -357,9 +387,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
             }
             else
             {
-            	setpoint = val;
-            	lcd_update_req = 1;
-                printf("OK: setpoint = %.2f\r\n", (double)setpoint);
+            	if (Setpoint_Set(val, SETPOINT_SRC_UART3))
+            	{
+            	    lcd_update_req = 1;
+            	    // opcjonalnie: wyślij stan SP do ESP32, żeby WWW też widziało zmianę
+            	    ESPUART_SendSetpoint(Setpoint_Get());
+            	}  // żeby WWW też wiedziało
+
+
             }
 
             rx_i = 0;   // wyczyść bufor
@@ -376,6 +411,11 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
     // ODBIERAJ DALEJ KOLEJNY BAJT (MUSI BYĆ)
     HAL_UART_Receive_IT(&huart3, &rx_ch, 1);
+    return;
+    }
+    ESPUART_RxCallback(huart);
+
+
 }
 
 

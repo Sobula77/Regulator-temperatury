@@ -1,0 +1,5 @@
+../Core/Src/esp.c:21:6:ESPUART_Init	16	static
+../Core/Src/esp.c:28:13:processLine	64	static
+../Core/Src/esp.c:47:6:ESPUART_RxCallback	24	static
+../Core/Src/esp.c:69:6:ESPUART_SendTemperature	64	static
+../Core/Src/esp.c:78:6:ESPUART_SendSetpoint	64	static

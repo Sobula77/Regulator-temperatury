@@ -3,6 +3,7 @@
 
 #include "stm32f7xx_hal.h"
 #include <stdio.h>
+#include "main.h"
 #define LCD_I2C_ADDR (0x27 << 1)
 
 // 0 = wariant A (EN=P2)  |  1 = wariant B (EN=P1)
