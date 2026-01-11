@@ -102,11 +102,46 @@ static inline void Heater_SetDuty(float duty)
 
     __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, ccr);
 }
+
 static inline void Fan_Set(uint8_t on)
 {
     fan_on = on;
     HAL_GPIO_WritePin(FAN_GPIO_Port, FAN_Pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
+/*
+static inline void Fan_SetDuty(float duty)
+{
+    if (duty < 0.0f) duty = 0.0f;
+    if (duty > 100.0f) duty = 100.0f;
+
+    uint32_t arr = __HAL_TIM_GET_AUTORELOAD(&htim4);
+    uint32_t ccr = (uint32_t)((duty / 100.0f) * (arr + 1));
+
+    __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_1, ccr);
+}
+static inline float clamp_0_100(float x)
+{
+    if (x < 0.0f) return 0.0f;
+    if (x > 100.0f) return 100.0f;
+    return x;
+}
+
+static void Apply_HeatingCooling(float u)
+{
+    float heater = 0.0f;
+    float fan    = 0.0f;
+
+    if (u >= 0.0f) {
+        heater = u;
+        fan    = 0.0f;
+    } else {
+        heater = 0.0f;
+        fan    = -u;
+    }
+
+    Heater_SetDuty(clamp_0_100(heater));
+    Fan_SetDuty(clamp_0_100(fan));
+}*/
 
 
 /* USER CODE END 0 */
@@ -147,9 +182,11 @@ int main(void)
   MX_TIM6_Init();
   MX_TIM3_Init();
   MX_I2C2_Init();
+  MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
+  //HAL_TIM_PWM_Start(&htim4, TIM_CHANNEL_1);
 
 
   bmp280_params_t params;
@@ -163,12 +200,12 @@ int main(void)
   HAL_UART_Receive_IT(&huart3, &rx_ch, 1);
 
   PID_Init(&pid,
-               20.0f,   // Kp
-               0.25f,    // Ki
+               30.0f,   // Kp
+               0.3f,    // Ki
                0.0f,    // Kd
                1.0f,    // Th
                0.0f, 100.0f,
-			   4.0f);
+			   2.0f);
   Fan_Init();
 
   /* USER CODE END 2 */
@@ -182,10 +219,30 @@ int main(void)
     /* USER CODE BEGIN 3 */
 	  if (temp_ready)
 	         {
+
+
 	             temp_ready = 0;
 	             duty = PID_Update(&pid, setpoint, temperature);
 	             Heater_SetDuty(duty);
 	             Fan_Control(setpoint, temperature);
+
+		  	  	 /*
+	             temp_ready = 0;
+
+	                const float DB = 0.2f;  // martwa strefa w °C
+	                float e = setpoint - temperature;
+
+	                if (e > -DB && e < DB)
+	                {
+	                    Heater_SetDuty(0.0f);
+	                    Fan_SetDuty(0.0f);
+	                }
+	                else
+	                {
+	                    float u = PID_Update(&pid, setpoint, temperature); // -100..100
+	                    duty = u;
+	                    Apply_HeatingCooling(u);
+	                }*/
 	         }
 
 	         if (lcd_update_req)

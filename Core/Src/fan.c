@@ -10,8 +10,8 @@
 #include "main.h"
 
 // ===== konfiguracja =====
-#define FAN_ON_DELTA   0.5f   // włącz wentylator gdy T > SP + 0.5°C
-#define FAN_OFF_DELTA  0.2f   // wyłącz gdy T < SP + 0.2°C
+#define FAN_ON_DELTA   0.35f   // włącz wentylator gdy T > SP + 0.5°C
+#define FAN_OFF_DELTA  0.1f   // wyłącz gdy T < SP + 0.2°C
 #define FAN_Pin GPIO_PIN_5
 #define FAN_GPIO_Port GPIOB
 // ===== stan wewnętrzny =====

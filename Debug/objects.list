@@ -1,4 +1,5 @@
 "./Core/Src/bmp280.o"
+"./Core/Src/control.o"
 "./Core/Src/eth.o"
 "./Core/Src/fan.o"
 "./Core/Src/gpio.o"
