@@ -19,3 +19,6 @@ Release/
 # Logi i pliki tymczasowe
 *.log
 *.tmp
+
+.docs/html/
+.docs/latex/
