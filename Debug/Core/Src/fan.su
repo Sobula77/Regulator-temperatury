@@ -1,5 +1,5 @@
-../Core/Src/fan.c:21:20:fan_hw_set	16	static
-../Core/Src/fan.c:29:6:Fan_Init	8	static
-../Core/Src/fan.c:35:6:Fan_On	8	static
-../Core/Src/fan.c:41:6:Fan_Off	8	static
-../Core/Src/fan.c:47:6:Fan_Control	16	static
+../Core/Src/fan.c:32:20:fan_hw_set	16	static
+../Core/Src/fan.c:40:6:Fan_Init	8	static
+../Core/Src/fan.c:46:6:Fan_On	8	static
+../Core/Src/fan.c:52:6:Fan_Off	8	static
+../Core/Src/fan.c:58:6:Fan_Control	16	static

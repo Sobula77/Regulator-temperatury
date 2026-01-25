@@ -1,0 +1,26 @@
+# Doxyfile - minimalna konfiguracja pod projekt STM32 (C)
+PROJECT_NAME           = "Regulator temperatury"
+PROJECT_BRIEF          = "Dokumentacja kodu (Doxygen)"
+OUTPUT_DIRECTORY       = docs
+CREATE_SUBDIRS         = NO
+
+# Wejście
+INPUT                  = .
+RECURSIVE              = YES
+FILE_PATTERNS          = *.c *.h *.dox
+EXCLUDE                = Drivers Middlewares
+
+# Generowanie
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+EXTRACT_ALL            = YES
+JAVADOC_AUTOBRIEF      = YES
+OPTIMIZE_OUTPUT_FOR_C  = YES
+MARKDOWN_SUPPORT       = YES
+
+# Ostrzeżenia (warto mieć włączone podczas pisania dokumentacji)
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+
+# Diagramy (jeśli masz Graphviz)
+HAVE_DOT               = NO

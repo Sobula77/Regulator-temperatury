@@ -1,0 +1,15 @@
+/**
+ * @mainpage Dokumentacja projektu – regulator temperatury
+ *
+ * @section intro Wprowadzenie
+ * Ten projekt zawiera moduły do regulacji temperatury (PID), obsługi setpointu,
+ * komunikacji z ESP32 po UART (huart2) oraz prezentacji danych na LCD po I2C.
+ *
+ * @section modules Moduły
+ * - @ref PID
+ * - @ref SETPOINT
+ * - @ref FAN
+ * - @ref ESPUART
+ * - @ref LCD
+ *
+ */

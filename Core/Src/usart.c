@@ -1,3 +1,12 @@
+/**
+ * @file usart.c
+ * @brief Konfiguracja USART (STM32CubeMX).
+ *
+ * @note
+ * Ten plik jest generowany automatycznie przez STM32CubeMX. Zwykle nie dokumentuje się go szczegółowo,
+ * a jedynie opisuje, do czego dany UART służy w projekcie (np. UART2->ESP32, UART3->PC/terminal).
+ */
+
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************

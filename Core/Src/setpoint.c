@@ -1,3 +1,14 @@
+/**
+ * @file setpoint.c
+ * @brief Implementacja obsługi wartości zadanej (setpoint).
+ *
+ * @details
+ * Moduł utrzymuje globalny setpoint i loguje zmiany przez printf.
+ * Zakres dopuszczalny: SETPOINT_MIN_C..SETPOINT_MAX_C.
+ *
+ * @ingroup SETPOINT
+ */
+
 /*
  * setpoint.c
  *

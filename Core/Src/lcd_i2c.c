@@ -1,3 +1,10 @@
+/**
+ * @file lcd_i2c.c
+ * @brief Implementacja obsługi LCD HD44780 przez ekspander PCF8574 (I2C).
+ *
+ * @ingroup LCD
+ */
+
 #include "lcd_i2c.h"
 
 static I2C_HandleTypeDef *lcd_i2c;
@@ -105,10 +112,10 @@ void LCD_Init(I2C_HandleTypeDef *hi2c)
 
 void LCD_ShowSetpoint(float sp)
 {
-    char line[17]; // 16 znaków + '\0'
+    char line[9]; // 16 znaków + '\0'
 
     // "SP: 30.00"
-    snprintf(line, sizeof(line), "SP: %5.2f        ", (double)sp);
+    snprintf(line, sizeof(line), "SP:%.1f", (double)sp);
 
     LCD_SetCursor(0, 0);   // pierwsza linia
     LCD_Print(line);
@@ -118,8 +125,15 @@ void LCD_ShowTemperature(float temp)
     char line[17];
 
     // np. "TEMP: 23.4C    "
-    snprintf(line, sizeof(line), "TEMP: %4.1f C    ", (double)temp);
+    snprintf(line, sizeof(line), "TEMP: %4.2f C    ", (double)temp);
 
     LCD_SetCursor(1, 0);   // <<< DRUGA LINIA
     LCD_Print(line);
+}
+void LCD_ShowDuty(int duty)
+{
+	char line[17];
+	snprintf(line, sizeof(line), "PWM:%3d   ", (int)duty);
+	LCD_SetCursor(0, 8);
+	LCD_Print(line);
 }

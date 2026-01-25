@@ -1,3 +1,14 @@
+/**
+ * @file fan.c
+ * @brief Implementacja sterowania wentylatorem z histerezą.
+ *
+ * @details
+ * Wentylator włącza się gdy T > SP + FAN_ON_DELTA, a wyłącza gdy T < SP + FAN_OFF_DELTA.
+ * Dzięki temu unikamy "klapania" przekaźnika/wyjścia w pobliżu progu.
+ *
+ * @ingroup FAN
+ */
+
 /*
  * fan.c
  *
@@ -10,8 +21,8 @@
 #include "main.h"
 
 // ===== konfiguracja =====
-#define FAN_ON_DELTA   0.35f   // włącz wentylator gdy T > SP + 0.5°C
-#define FAN_OFF_DELTA  0.1f   // wyłącz gdy T < SP + 0.2°C
+#define FAN_ON_DELTA   0.35f   // włącz wentylator gdy T > SP + 0.35°C
+#define FAN_OFF_DELTA  0.10f   // wyłącz gdy T < SP + 0.10°C
 #define FAN_Pin GPIO_PIN_5
 #define FAN_GPIO_Port GPIOB
 // ===== stan wewnętrzny =====

@@ -1,3 +1,17 @@
+/**
+ * @file esp.c
+ * @brief Implementacja komunikacji z ESP32 po UART.
+ *
+ * @details
+ * Prosty parser linii zakończonych '\n'. Oczekiwany format polecenia setpointu:
+ *   SP:xx.xx
+ * Dane wysyłane do ESP32:
+ *   T:xx.xx\n
+ *   SP:xx.xx\n
+ *
+ * @ingroup ESPUART
+ */
+
 /*
  * esp.c
  *

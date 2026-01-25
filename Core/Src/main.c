@@ -1,3 +1,14 @@
+/**
+ * @file main.c
+ * @brief Punkt wejścia aplikacji i integracja modułów.
+ *
+ * @details
+ * Plik wygenerowany przez STM32CubeMX i rozszerzony o logikę projektu:
+ * - inicjalizacja peryferiów (UART/I2C/TIM/ADC itp.),
+ * - inicjalizacja modułów: PID, setpoint, LCD, komunikacja ESP32, wentylator,
+ * - pętla główna realizująca cykliczną regulację i wysyłkę danych.
+ */
+
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
@@ -242,7 +253,7 @@ int main(void)
 		          duty = PID_Update(&pid, sp, temperature);
 		          Heater_SetDuty(duty);
 		          Fan_Control(sp, temperature);
-
+		          LCD_ShowDuty(duty);
 		          if (HAL_GetTick() - last_tx >= 500)
 		          {
 		              ESPUART_SendTemperature(temperature);
@@ -283,7 +294,7 @@ int main(void)
 	             LCD_ShowTemperature(temperature);
 	         }
 
-	         if (HAL_GetTick() - last_print >= 500)
+	         if (HAL_GetTick() - last_print >= 1000)
 	         {
 	             printf("T=%.2f SP=%.2f duty=%.1f\r\n", temperature, Setpoint_Get(), duty);
 	             last_print = HAL_GetTick();

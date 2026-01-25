@@ -1,3 +1,10 @@
+/**
+ * @file pid.c
+ * @brief Implementacja regulatora PID.
+ *
+ * @ingroup PID
+ */
+
 #include "pid.h"
 
 // pomocnicze
